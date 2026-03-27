@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fake News Detector</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg: #07111f;
+      --surface: #0f1b2e;
+      --text: #e7f1ff;
+      --primary: #50e3c2;
+      --secondary: #ff8a3d;
+      --shadow: 0 20px 60px rgba(0,0,0,.35);
+      --glass: rgba(255,255,255,.05);
+      --line: rgba(255,255,255,.10);
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: "IBM Plex Sans", sans-serif;
+      background:
+        radial-gradient(circle at 10% 20%, rgba(80, 227, 194, 0.18), transparent 22%),
+        radial-gradient(circle at 85% 15%, rgba(255, 138, 61, 0.18), transparent 25%),
+        radial-gradient(circle at 50% 80%, rgba(80, 120, 255, 0.12), transparent 30%),
+        linear-gradient(135deg, #06101c 0%, #09192d 45%, #07111f 100%);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      overflow: auto;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .grid-noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .18;
+      background-image:
+        linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+      background-size: 30px 30px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+      z-index: 0;
+    }
+
+    .hero-card,
+    .analysis-card,
+    .side-card,
+    .modal-card {
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .headline-font {
+      font-family: "Manrope", sans-serif;
+    }
+
+    .glow-ring {
+      box-shadow: 0 0 0 1px rgba(80,227,194,.2), 0 0 0 8px rgba(80,227,194,.05);
+    }
+
+    .scan-line {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scan-line::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 0%, rgba(80,227,194,.12) 48%, transparent 100%);
+      transform: translateY(-100%);
+      animation: scanner 3.8s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes scanner {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100%); }
+    }
+
+    .stagger-in {
+      opacity: 0;
+      transform: translateY(18px);
+      animation: riseIn .7s ease forwards;
+    }
+
+    .delay-1 { animation-delay: .08s; }
+    .delay-2 { animation-delay: .16s; }
+    .delay-3 { animation-delay: .24s; }
+    .delay-4 { animation-delay: .32s; }
+
+    @keyframes riseIn {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .meter-track {
+      background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.12));
+    }
+
+    .soft-pill {
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+    }
+
+    .fancy-textarea,
+    .fancy-input {
+      background: rgba(6, 14, 28, .72);
+      border: 1px solid rgba(255,255,255,.12);
+      color: var(--text);
+      transition: .25s ease;
+    }
+
+    .fancy-textarea::placeholder,
+    .fancy-input::placeholder {
+      color: rgba(231,241,255,.45);
+    }
+
+    .fancy-textarea:focus,
+    .fancy-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(80, 227, 194, .12);
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--primary), #39c3ff);
+      color: #051018;
+      transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+      box-shadow: 0 14px 30px rgba(80,227,194,.22);
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.04);
+    }
+
+    .secondary-btn {
+      background: rgba(255, 138, 61, .12);
+      color: #ffd7bf;
+      border: 1px solid rgba(255, 138, 61, .3);
+    }
+
+    .risk-low { color: #74f0c5; }
+    .risk-mid { color: #ffd166; }
+    .risk-high { color: #ff7b7b; }
+
+    .score-fill {
+      transition: width .7s cubic-bezier(.22,1,.36,1), background .3s ease;
+    }
+
+    .modal-wrap {
+      background: rgba(2, 8, 16, .7);
+      backdrop-filter: blur(12px);
+    }
+
+    .tiny-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .article-preview mark {
+      background: rgba(255,138,61,.23);
+      color: #ffe7d6;
+      padding: 0 2px;
+      border-radius: 4px;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app" class="app-shell w-full">
+   <div class="grid-noise"></div>
+   <main class="relative z-10 w-full h-full overflow-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+     <header class="hero-card rounded-[28px] p-5 sm:p-8 mb-6 scan-line stagger-in delay-1">
+      <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+       <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 soft-pill rounded-full px-3 py-1.5 text-xs sm:text-sm mb-4 glow-ring"><span class="tiny-dot" id="statusDot" style="background: var(--primary);"></span> <span id="statusBadge">Credibility analysis ready</span>
+        </div>
+        <h1 id="appTitle" class="headline-font text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">FAKE NEWS DETECTOR</h1>
+        <p id="appSubtitle" class="mt-3 text-sm sm:text-lg text-slate-200/80 max-w-2xl leading-relaxed">Paste a headline and article text to check for signs of misleading, sensational, or weakly sourced content.</p>
+       </div>
+       <div class="grid grid-cols-3 gap-3 sm:gap-4 min-w-full lg:min-w-[360px]">
+        <div class="side-card rounded-2xl p-4 stagger-in delay-2">
+         <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+          Checks
+         </div>
+         <div class="headline-font text-2xl font-bold mt-2">
+          8
+         </div>
+         <div class="text-xs text-slate-300/70 mt-1">
+          Language + source signals
+         </div>
+        </div>
+        <div class="side-card rounded-2xl p-4 stagger-in delay-3">
+         <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+          Mode
+         </div>
+         <div class="headline-font text-2xl font-bold mt-2">
+          Live
+         </div>
+         <div class="text-xs text-slate-300/70 mt-1">
+          Instant scoring
+         </div>
+        </div>
+        <div class="side-card rounded-2xl p-4 stagger-in delay-4">
+         <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+          Output
+         </div>
+         <div class="headline-font text-2xl font-bold mt-2">
+          Detail
+         </div>
+         <div class="text-xs text-slate-300/70 mt-1">
+          Popup explanation
+         </div>
+        </div>
+       </div>
+      </div>
+     </header>
+     <section class="grid lg:grid-cols-[1.15fr_.85fr] gap-6 items-start">
+      <div class="analysis-card rounded-[28px] p-5 sm:p-7 stagger-in delay-2">
+       <form id="analyzeForm" class="space-y-5">
+        <div><label id="headlineLabel" for="headlineInput" class="block text-sm font-semibold mb-2 text-slate-100">Headline</label> <input id="headlineInput" type="text" class="fancy-input w-full rounded-2xl px-4 py-4 text-sm sm:text-base" placeholder="Example: Scientists discover miracle cure hidden by media">
+        </div>
+        <div><label id="articleLabel" for="articleInput" class="block text-sm font-semibold mb-2 text-slate-100">Article text</label> <textarea id="articleInput" rows="9" class="fancy-textarea w-full rounded-2xl px-4 py-4 text-sm sm:text-base resize-y" placeholder="Paste the article content here..."></textarea>
+        </div>
+        <div><label id="sourceLabel" for="sourceInput" class="block text-sm font-semibold mb-2 text-slate-100">Source or website</label> <input id="sourceInput" type="text" class="fancy-input w-full rounded-2xl px-4 py-4 text-sm sm:text-base" placeholder="Example: example-news-site.com">
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3"><button id="analyzeBtn" type="submit" class="primary-btn rounded-2xl px-5 py-4 font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-emerald-200/20"> <i data-lucide="radar" class="w-5 h-5"></i> <span id="buttonText">Analyze article</span> </button> <button id="sampleBtn" type="button" class="secondary-btn rounded-2xl px-5 py-4 font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-orange-200/10"> <i data-lucide="sparkles" class="w-5 h-5"></i> Load sample </button> <button id="clearBtn" type="button" class="rounded-2xl px-5 py-4 font-semibold text-sm sm:text-base bg-white/5 border border-white/10 text-slate-100 inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-white/10"> <i data-lucide="eraser" class="w-5 h-5"></i> Clear </button>
+        </div>
+       </form>
+       <div id="inlineMessage" class="hidden mt-5 rounded-2xl px-4 py-3 text-sm border"></div>
+       <div class="mt-7 grid sm:grid-cols-3 gap-3">
+        <div class="soft-pill rounded-2xl p-4">
+         <div class="text-xs uppercase tracking-[0.16em] text-slate-300/60">
+          Tip
+         </div>
+         <p class="text-sm text-slate-200/80 mt-2">Articles with dates, named sources, and balanced wording usually score better.</p>
+        </div>
+        <div class="soft-pill rounded-2xl p-4">
+         <div class="text-xs uppercase tracking-[0.16em] text-slate-300/60">
+          Watch for
+         </div>
+         <p class="text-sm text-slate-200/80 mt-2">ALL CAPS, “shocking”, “secret”, and claims with no evidence can raise risk.</p>
+        </div>
+        <div class="soft-pill rounded-2xl p-4">
+         <div class="text-xs uppercase tracking-[0.16em] text-slate-300/60">
+          Best use
+         </div>
+         <p class="text-sm text-slate-200/80 mt-2">Use this as a fast screening tool before manual fact-checking.</p>
+        </div>
+       </div>
+      </div>
+      <aside class="space-y-6 stagger-in delay-3">
+       <div class="side-card rounded-[28px] p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-3">
+         <div>
+          <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+           Credibility score
+          </div>
+          <div id="scoreText" class="headline-font text-4xl sm:text-5xl font-extrabold mt-2">
+           --
+          </div>
+         </div>
+         <div id="riskBadge" class="rounded-full px-4 py-2 text-sm font-bold bg-white/8 border border-white/10">
+          Waiting
+         </div>
+        </div>
+        <div class="meter-track rounded-full h-4 mt-6 overflow-hidden border border-white/10">
+         <div id="scoreFill" class="score-fill h-full rounded-full" style="width:0%; background: linear-gradient(90deg, #ff6b6b, #ffd166, #50e3c2);"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-xs text-slate-300/70 mt-2">
+         <div>
+          Low trust
+         </div>
+         <div class="text-center">
+          Mixed
+         </div>
+         <div class="text-right">
+          High trust
+         </div>
+        </div>
+        <div class="mt-6 grid grid-cols-2 gap-3">
+         <div class="soft-pill rounded-2xl p-4">
+          <div class="text-xs uppercase tracking-[0.15em] text-slate-300/60">
+           Headline risk
+          </div>
+          <div id="headlineRisk" class="headline-font text-2xl font-bold mt-2">
+           --
+          </div>
+         </div>
+         <div class="soft-pill rounded-2xl p-4">
+          <div class="text-xs uppercase tracking-[0.15em] text-slate-300/60">
+           Source quality
+          </div>
+          <div id="sourceQuality" class="headline-font text-2xl font-bold mt-2">
+           --
+          </div>
+         </div>
+        </div><button id="detailsBtn" type="button" class="mt-6 w-full rounded-2xl px-5 py-4 font-semibold text-sm sm:text-base bg-white/5 border border-white/10 text-slate-100 inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-white/10"> <i data-lucide="file-search" class="w-5 h-5"></i> View detailed report </button>
+       </div>
+       <div class="side-card rounded-[28px] p-5 sm:p-6">
+        <div class="flex items-center gap-2 mb-4"><i data-lucide="shield-alert" class="w-5 h-5 text-orange-300"></i>
+         <h2 class="headline-font text-xl font-bold">Signal flags</h2>
+        </div>
+        <div id="flagsList" class="space-y-3">
+         <div class="soft-pill rounded-2xl p-4 text-sm text-slate-300/75">
+          Run an analysis to see article flags and trust signals.
+         </div>
+        </div>
+       </div>
+      </aside>
+     </section>
+     <footer class="mt-6 mb-2 text-center text-xs sm:text-sm text-slate-300/60 px-4">
+      <p id="disclaimerText">This tool gives an educational credibility estimate based on writing patterns and source cues. It does not replace professional fact-checking.</p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-4"><button id="helpBtn" type="button" class="text-slate-300/70 hover:text-slate-200 transition-colors inline-flex items-center gap-1.5 text-xs sm:text-sm"> <i data-lucide="help-circle" class="w-4 h-4"></i> How it works </button> <span class="text-slate-300/30">•</span> <button id="contactBtn" type="button" class="text-slate-300/70 hover:text-slate-200 transition-colors inline-flex items-center gap-1.5 text-xs sm:text-sm"> <i data-lucide="mail" class="w-4 h-4"></i> Contact </button>
+      </div>
+     </footer>
+    </div>
+   </main>
+   <div id="detailsModal" class="hidden fixed inset-0 z-50 modal-wrap flex flex-col">
+    <div class="flex items-center justify-between gap-3 p-4 sm:p-6 border-b border-white/10 flex-shrink-0">
+     <div>
+      <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+       Analysis details
+      </div>
+      <h3 class="headline-font text-xl sm:text-2xl font-bold mt-1">Credibility breakdown</h3>
+     </div><button id="closeModalBtn" type="button" class="rounded-full p-2 sm:p-3 bg-white/5 border border-white/10 text-slate-100 focus:outline-none focus:ring-4 focus:ring-white/10 flex-shrink-0 hover:bg-white/10 transition-colors" aria-label="Close details"> <i data-lucide="x" class="w-5 h-5 sm:w-6 sm:h-6"></i> </button>
+    </div>
+    <div class="flex-1 overflow-auto">
+     <div class="modal-card rounded-0 sm:rounded-[28px] border-0 sm:border border-white/10 m-4 sm:m-6 space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-6">
+       <div class="space-y-4">
+        <div class="soft-pill rounded-2xl p-4 sm:p-5">
+         <div class="text-xs uppercase tracking-[0.15em] text-slate-300/60">
+          Verdict
+         </div>
+         <div id="modalVerdict" class="headline-font text-2xl sm:text-3xl font-extrabold mt-3">
+          No result yet
+         </div>
+         <p id="modalSummary" class="text-sm sm:text-base text-slate-200/80 mt-3 leading-relaxed">Analyze an article to view the full breakdown.</p>
+        </div>
+        <div class="soft-pill rounded-2xl p-4 sm:p-5">
+         <div class="text-xs uppercase tracking-[0.15em] text-slate-300/60 mb-3">
+          Highlighted wording
+         </div>
+         <div id="previewBox" class="article-preview text-xs sm:text-sm text-slate-200/85 leading-6 sm:leading-7 max-h-64 sm:max-h-72 overflow-auto pr-2">
+          No content yet.
+         </div>
+        </div>
+       </div>
+       <div class="space-y-4">
+        <div class="soft-pill rounded-2xl p-4 sm:p-5">
+         <div class="text-xs uppercase tracking-[0.15em] text-slate-300/60 mb-3">
+          Scoring factors
+         </div>
+         <div id="factorList" class="space-y-3 max-h-96 overflow-auto pr-2"></div>
+        </div>
+        <div class="soft-pill rounded-2xl p-4 sm:p-5">
+         <div class="text-xs uppercase tracking-[0.15em] text-slate-300/60 mb-3">
+          Safer reading checklist
+         </div>
+         <ul class="space-y-3 text-xs sm:text-sm text-slate-200/85">
+          <li class="flex gap-3"><span class="tiny-dot flex-shrink-0 mt-1" style="background: var(--primary);"></span><span>Look for named experts, publication dates, and links to original evidence.</span></li>
+          <li class="flex gap-3"><span class="tiny-dot flex-shrink-0 mt-1" style="background: var(--secondary);"></span><span>Be cautious if the article pushes urgency, anger, or shock without proof.</span></li>
+          <li class="flex gap-3"><span class="tiny-dot flex-shrink-0 mt-1" style="background: #8ec5ff;"></span><span>Compare the story with multiple reliable news sources before sharing.</span></li>
+         </ul>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+   <div id="helpModal" class="hidden fixed inset-0 z-50 modal-wrap flex flex-col">
+    <div class="flex items-center justify-between gap-3 p-4 sm:p-6 border-b border-white/10 flex-shrink-0">
+     <div>
+      <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+       Learn
+      </div>
+      <h3 class="headline-font text-xl sm:text-2xl font-bold mt-1">How it works</h3>
+     </div><button id="closeHelpBtn" type="button" class="rounded-full p-2 sm:p-3 bg-white/5 border border-white/10 text-slate-100 focus:outline-none focus:ring-4 focus:ring-white/10 flex-shrink-0 hover:bg-white/10 transition-colors" aria-label="Close help"> <i data-lucide="x" class="w-5 h-5 sm:w-6 sm:h-6"></i> </button>
+    </div>
+    <div class="flex-1 overflow-auto">
+     <div class="modal-card rounded-0 sm:rounded-[28px] border-0 sm:border border-white/10 m-4 sm:m-6 space-y-6">
+      <div class="space-y-6">
+       <div class="soft-pill rounded-2xl p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+         <div class="rounded-full px-3 py-1.5 bg-emerald-400/12 border border-emerald-300/20 flex-shrink-0"><i data-lucide="zap" class="w-4 h-4 text-emerald-100"></i>
+         </div>
+         <div>
+          <h4 class="headline-font font-bold text-slate-100">Real-time scanning</h4>
+          <p class="text-sm text-slate-200/80 mt-2">The detector analyzes your headline and article text instantly, checking for common patterns used in misleading or sensational news.</p>
+         </div>
+        </div>
+       </div>
+       <div class="soft-pill rounded-2xl p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+         <div class="rounded-full px-3 py-1.5 bg-blue-400/12 border border-blue-300/20 flex-shrink-0"><i data-lucide="target" class="w-4 h-4 text-blue-100"></i>
+         </div>
+         <div>
+          <h4 class="headline-font font-bold text-slate-100">8 credibility checks</h4>
+          <p class="text-sm text-slate-200/80 mt-2">The score is based on sensational wording, ALL CAPS usage, urgency signals, source quality, evidence language, dates, concrete details, and article depth.</p>
+         </div>
+        </div>
+       </div>
+       <div class="soft-pill rounded-2xl p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+         <div class="rounded-full px-3 py-1.5 bg-orange-400/12 border border-orange-300/20 flex-shrink-0"><i data-lucide="alert-circle" class="w-4 h-4 text-orange-100"></i>
+         </div>
+         <div>
+          <h4 class="headline-font font-bold text-slate-100">Not a fact-checker</h4>
+          <p class="text-sm text-slate-200/80 mt-2">This tool identifies writing patterns and red flags, but cannot verify facts. Always cross-check stories on trusted news sites before sharing.</p>
+         </div>
+        </div>
+       </div>
+       <div class="soft-pill rounded-2xl p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+         <div class="rounded-full px-3 py-1.5 bg-cyan-400/12 border border-cyan-300/20 flex-shrink-0"><i data-lucide="shield-check" class="w-4 h-4 text-cyan-100"></i>
+         </div>
+         <div>
+          <h4 class="headline-font font-bold text-slate-100">Trust signals</h4>
+          <p class="text-sm text-slate-200/80 mt-2">Higher scores reward content with source citations, specific dates, named experts, evidence language, and measured facts.</p>
+         </div>
+        </div>
+       </div>
+       <div class="soft-pill rounded-2xl p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+         <div class="rounded-full px-3 py-1.5 bg-red-400/12 border border-red-300/20 flex-shrink-0"><i data-lucide="flag" class="w-4 h-4 text-red-100"></i>
+         </div>
+         <div>
+          <h4 class="headline-font font-bold text-slate-100">Red flags</h4>
+          <p class="text-sm text-slate-200/80 mt-2">Lower scores flag exaggerated language, clickbait capitalization, missing sources, weak evidence cues, and very short content.</p>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+   <div id="contactModal" class="hidden fixed inset-0 z-50 modal-wrap flex flex-col">
+    <div class="flex items-center justify-between gap-3 p-4 sm:p-6 border-b border-white/10 flex-shrink-0">
+     <div>
+      <div class="text-xs uppercase tracking-[0.18em] text-slate-300/60">
+       Get in touch
+      </div>
+      <h3 class="headline-font text-xl sm:text-2xl font-bold mt-1">Contact us</h3>
+     </div><button id="closeContactBtn" type="button" class="rounded-full p-2 sm:p-3 bg-white/5 border border-white/10 text-slate-100 focus:outline-none focus:ring-4 focus:ring-white/10 flex-shrink-0 hover:bg-white/10 transition-colors" aria-label="Close contact"> <i data-lucide="x" class="w-5 h-5 sm:w-6 sm:h-6"></i> </button>
+    </div>
+    <div class="flex-1 overflow-auto">
+     <div class="modal-card rounded-0 sm:rounded-[28px] border-0 sm:border border-white/10 m-4 sm:m-6 space-y-6">
+      <div class="space-y-4">
+       <div class="soft-pill rounded-2xl p-4 sm:p-5">
+        <p class="text-sm sm:text-base text-slate-200/85 leading-relaxed">Have feedback, found a bug, or want to suggest improvements? We'd love to hear from you.</p>
+       </div>
+       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><a href="mailto:yk@official.com" target="_blank" rel="noopener noreferrer" class="soft-pill rounded-2xl p-5 hover:bg-white/8 transition-colors cursor-pointer">
+         <div class="flex items-start gap-3"><i data-lucide="mail" class="w-5 h-5 text-emerald-300 flex-shrink-0 mt-0.5"></i>
+          <div>
+           <h4 class="headline-font font-bold text-slate-100">Email</h4>
+           <p class="text-sm text-slate-300/75 mt-1">yk@official.com</p>
+          </div>
+         </div></a> <a href="https://twitter.com/yk_official" target="_blank" rel="noopener noreferrer" class="soft-pill rounded-2xl p-5 hover:bg-white/8 transition-colors cursor-pointer">
+         <div class="flex items-start gap-3"><i data-lucide="twitter" class="w-5 h-5 text-blue-300 flex-shrink-0 mt-0.5"></i>
+          <div>
+           <h4 class="headline-font font-bold text-slate-100">Twitter</h4>
+           <p class="text-sm text-slate-300/75 mt-1">@yk_official</p>
+          </div>
+         </div></a> <a href="https://github.com/yk-official" target="_blank" rel="noopener noreferrer" class="soft-pill rounded-2xl p-5 hover:bg-white/8 transition-colors cursor-pointer">
+         <div class="flex items-start gap-3"><i data-lucide="github" class="w-5 h-5 text-slate-300 flex-shrink-0 mt-0.5"></i>
+          <div>
+           <h4 class="headline-font font-bold text-slate-100">GitHub</h4>
+           <p class="text-sm text-slate-300/75 mt-1">github.com/yk-official</p>
+          </div>
+         </div></a> <a href="https://discord.gg/yk-official" target="_blank" rel="noopener noreferrer" class="soft-pill rounded-2xl p-5 hover:bg-white/8 transition-colors cursor-pointer">
+         <div class="flex items-start gap-3"><i data-lucide="message-circle" class="w-5 h-5 text-purple-300 flex-shrink-0 mt-0.5"></i>
+          <div>
+           <h4 class="headline-font font-bold text-slate-100">Discord</h4>
+           <p class="text-sm text-slate-300/75 mt-1">Join our community</p>
+          </div>
+         </div></a>
+       </div>
+       <div class="soft-pill rounded-2xl p-4 sm:p-5 mt-4">
+        <h4 class="headline-font font-bold text-slate-100 mb-3">Quick feedback</h4>
+        <form id="contactForm" class="space-y-3"><input type="email" placeholder="Your email" class="fancy-input w-full rounded-2xl px-4 py-3 text-sm" required> <textarea placeholder="Tell us what you think..." rows="4" class="fancy-textarea w-full rounded-2xl px-4 py-3 text-sm resize-none"></textarea> <button type="submit" class="primary-btn rounded-2xl px-5 py-3 font-bold text-sm w-full inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-emerald-200/20"> <i data-lucide="send" class="w-4 h-4"></i> Send feedback </button>
+        </form>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: "#07111f",
+      surface_color: "#0f1b2e",
+      text_color: "#e7f1ff",
+      primary_action_color: "#50e3c2",
+      secondary_action_color: "#ff8a3d",
+      font_family: "Manrope",
+      font_size: 16,
+      app_title: "SignalScope Fake News Detector",
+      app_subtitle: "Paste a headline and article text to check for signs of misleading, sensational, or weakly sourced content.",
+      headline_label: "Headline",
+      article_label: "Article text",
+      source_label: "Source or website",
+      button_text: "Analyze article",
+      disclaimer_text: "This tool gives an educational credibility estimate based on writing patterns and source cues. It does not replace professional fact-checking."
+    };
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const c = { ...defaultConfig, ...config };
+          document.documentElement.style.setProperty("--bg", c.background_color);
+          document.documentElement.style.setProperty("--surface", c.surface_color);
+          document.documentElement.style.setProperty("--text", c.text_color);
+          document.documentElement.style.setProperty("--primary", c.primary_action_color);
+          document.documentElement.style.setProperty("--secondary", c.secondary_action_color);
+
+          document.getElementById("appTitle").textContent = c.app_title;
+          document.getElementById("appSubtitle").textContent = c.app_subtitle;
+          document.getElementById("headlineLabel").textContent = c.headline_label;
+          document.getElementById("articleLabel").textContent = c.article_label;
+          document.getElementById("sourceLabel").textContent = c.source_label;
+          document.getElementById("buttonText").textContent = c.button_text;
+          document.getElementById("disclaimerText").textContent = c.disclaimer_text;
+
+          const titleFont = `${c.font_family}, Manrope, sans-serif`;
+          const bodyFont = `${c.font_family}, "IBM Plex Sans", sans-serif`;
+          const base = Number(c.font_size) || 16;
+
+          document.body.style.fontFamily = bodyFont;
+          document.getElementById("appTitle").style.fontFamily = titleFont;
+          document.querySelectorAll(".headline-font").forEach(el => {
+            el.style.fontFamily = titleFont;
+          });
+
+          document.getElementById("appTitle").style.fontSize = `${base * 2.3}px`;
+          document.getElementById("appSubtitle").style.fontSize = `${base * 1.03}px`;
+          document.querySelectorAll("label").forEach(el => el.style.fontSize = `${base * 0.9}px`);
+          document.querySelectorAll("input, textarea, button").forEach(el => el.style.fontSize = `${base}px`);
+          document.getElementById("disclaimerText").style.fontSize = `${base * 0.8}px`;
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (value) => {
+                config.surface_color = value;
+                window.elementSdk.setConfig({ surface_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.primary_action_color || defaultConfig.primary_action_color,
+              set: (value) => {
+                config.primary_action_color = value;
+                window.elementSdk.setConfig({ primary_action_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+              set: (value) => {
+                config.secondary_action_color = value;
+                window.elementSdk.setConfig({ secondary_action_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => {
+          const c = { ...defaultConfig, ...config };
+          return new Map([
+            ["app_title", c.app_title],
+            ["app_subtitle", c.app_subtitle],
+            ["headline_label", c.headline_label],
+            ["article_label", c.article_label],
+            ["source_label", c.source_label],
+            ["button_text", c.button_text],
+            ["disclaimer_text", c.disclaimer_text]
+          ]);
+        }
+      });
+    }
+
+    const form = document.getElementById("analyzeForm");
+    const headlineInput = document.getElementById("headlineInput");
+    const articleInput = document.getElementById("articleInput");
+    const sourceInput = document.getElementById("sourceInput");
+    const inlineMessage = document.getElementById("inlineMessage");
+    const scoreText = document.getElementById("scoreText");
+    const riskBadge = document.getElementById("riskBadge");
+    const scoreFill = document.getElementById("scoreFill");
+    const headlineRisk = document.getElementById("headlineRisk");
+    const sourceQuality = document.getElementById("sourceQuality");
+    const flagsList = document.getElementById("flagsList");
+    const statusBadge = document.getElementById("statusBadge");
+    const detailsBtn = document.getElementById("detailsBtn");
+    const detailsModal = document.getElementById("detailsModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const factorList = document.getElementById("factorList");
+    const modalVerdict = document.getElementById("modalVerdict");
+    const modalSummary = document.getElementById("modalSummary");
+    const previewBox = document.getElementById("previewBox");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const helpBtn = document.getElementById("helpBtn");
+    const helpModal = document.getElementById("helpModal");
+    const closeHelpBtn = document.getElementById("closeHelpBtn");
+    const contactBtn = document.getElementById("contactBtn");
+    const contactModal = document.getElementById("contactModal");
+    const closeContactBtn = document.getElementById("closeContactBtn");
+    const contactForm = document.getElementById("contactForm");
+
+    let lastResult = null;
+
+    const sensationalWords = [
+      "shocking", "miracle", "secret", "exposed", "bombshell", "unbelievable",
+      "they don't want you to know", "viral", "outrage", "panic", "destroyed",
+      "proof", "hoax", "cover-up", "must see", "100%", "instantly", "guaranteed"
+    ];
+
+    const trustWords = [
+      "according to", "reported by", "data", "study", "research", "official statement",
+      "interview", "evidence", "document", "analysis", "university", "agency"
+    ];
+
+    const credibleDomains = [
+      ".gov", ".edu", "reuters.com", "apnews.com", "bbc.com", "npr.org", "who.int"
+    ];
+
+    function setMessage(text, type) {
+      inlineMessage.className = "mt-5 rounded-2xl px-4 py-3 text-sm border";
+      if (!text) {
+        inlineMessage.classList.add("hidden");
+        return;
+      }
+      inlineMessage.classList.remove("hidden");
+      if (type === "error") {
+        inlineMessage.classList.add("bg-red-500/10", "border-red-400/25", "text-red-100");
+      } else if (type === "success") {
+        inlineMessage.classList.add("bg-emerald-500/10", "border-emerald-400/25", "text-emerald-100");
+      } else {
+        inlineMessage.classList.add("bg-white/5", "border-white/10", "text-slate-100");
+      }
+      inlineMessage.textContent = text;
+    }
+
+    function countMatches(text, list) {
+      const lower = text.toLowerCase();
+      return list.reduce((count, phrase) => count + (lower.includes(phrase) ? 1 : 0), 0);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, function (m) {
+        return ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          "\"": "&quot;",
+          "'": "&#39;"
+        })[m];
+      });
+    }
+
+    function highlightText(text) {
+      let safe = escapeHtml(text);
+      sensationalWords.forEach(word => {
+        const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${escapedWord})`, "gi");
+        safe = safe.replace(regex, "<mark>$1</mark>");
+      });
+      return safe;
+    }
+
+    function analyzeArticle(headline, article, source) {
+      const combined = `${headline} ${article}`.trim();
+      const lower = combined.toLowerCase();
+      let score = 60;
+      const factors = [];
+      const flags = [];
+
+      const sensationalCount = countMatches(combined, sensationalWords);
+      if (sensationalCount > 0) {
+        const penalty = Math.min(22, sensationalCount * 5);
+        score -= penalty;
+        factors.push({
+          label: "Sensational wording",
+          impact: -penalty,
+          detail: "The text contains exaggerated or emotionally charged language."
+        });
+        flags.push(`Sensational wording detected (${sensationalCount})`);
+      } else {
+        factors.push({
+          label: "Sensational wording",
+          impact: 8,
+          detail: "The wording is relatively calm and less manipulative."
+        });
+        score += 8;
+      }
+
+      const capsWords = (headline.match(/\b[A-Z]{4,}\b/g) || []).length;
+      if (capsWords > 0) {
+        const penalty = Math.min(12, capsWords * 3);
+        score -= penalty;
+        factors.push({
+          label: "ALL CAPS usage",
+          impact: -penalty,
+          detail: "Heavy uppercase wording can be a clickbait signal."
+        });
+        flags.push("Clickbait-style capitalization");
+      }
+
+      const exclamations = (combined.match(/!/g) || []).length;
+      if (exclamations >= 2) {
+        score -= 8;
+        factors.push({
+          label: "Urgency punctuation",
+          impact: -8,
+          detail: "Frequent exclamation marks can increase emotional pressure."
+        });
+        flags.push("Emotion-driven punctuation");
+      } else {
+        factors.push({
+          label: "Urgency punctuation",
+          impact: 3,
+          detail: "The article avoids excessive hype punctuation."
+        });
+        score += 3;
+      }
+
+      const sourceTrim = source.trim().toLowerCase();
+      const sourceGood = credibleDomains.some(domain => sourceTrim.includes(domain));
+      if (sourceTrim.length === 0) {
+        score -= 12;
+        factors.push({
+          label: "Source presence",
+          impact: -12,
+          detail: "No source was provided, so source trust cannot be checked."
+        });
+        flags.push("No source provided");
+      } else if (sourceGood) {
+        score += 18;
+        factors.push({
+          label: "Source quality",
+          impact: 18,
+          detail: "The source resembles a widely trusted institutional or established outlet."
+        });
+      } else if (sourceTrim.includes(".com") || sourceTrim.includes(".org") || sourceTrim.includes(".net")) {
+        score += 2;
+        factors.push({
+          label: "Source quality",
+          impact: 2,
+          detail: "A source is present, but it does not strongly signal credibility by itself."
+        });
+      } else {
+        score -= 4;
+        factors.push({
+          label: "Source quality",
+          impact: -4,
+          detail: "The source format is unclear or weak."
+        });
+      }
+
+      const trustCount = countMatches(combined, trustWords);
+      if (trustCount > 0) {
+        const boost = Math.min(18, trustCount * 3);
+        score += boost;
+        factors.push({
+          label: "Evidence language",
+          impact: boost,
+          detail: "The article includes terms often connected to sourcing or documentation."
+        });
+      } else {
+        score -= 10;
+        factors.push({
+          label: "Evidence language",
+          impact: -10,
+          detail: "No obvious signs of sourced evidence or attribution were found."
+        });
+        flags.push("Weak evidence cues");
+      }
+
+      const hasDate = /\b(19|20)\d{2}\b/.test(combined) || /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(combined);
+      if (hasDate) {
+        score += 6;
+        factors.push({
+          label: "Time reference",
+          impact: 6,
+          detail: "A date or time marker can make a claim easier to verify."
+        });
+      } else {
+        score -= 5;
+        factors.push({
+          label: "Time reference",
+          impact: -5,
+          detail: "No date references were found."
+        });
+      }
+
+      const hasNumbers = /\d/.test(article);
+      if (hasNumbers) {
+        score += 4;
+        factors.push({
+          label: "Concrete details",
+          impact: 4,
+          detail: "Numbers or measurable details were found."
+        });
+      } else {
+        score -= 4;
+        factors.push({
+          label: "Concrete details",
+          impact: -4,
+          detail: "The article lacks measurable details."
+        });
+      }
+
+      const textLength = article.trim().length;
+      if (textLength < 120) {
+        score -= 10;
+        factors.push({
+          label: "Article depth",
+          impact: -10,
+          detail: "Very short content often lacks context."
+        });
+        flags.push("Very short article body");
+      } else if (textLength > 400) {
+        score += 5;
+        factors.push({
+          label: "Article depth",
+          impact: 5,
+          detail: "Longer text can provide more context for checking claims."
+        });
+      }
+
+      score = Math.max(0, Math.min(100, score));
+
+      let verdict = "Mixed credibility";
+      let toneClass = "risk-mid";
+      let badgeClasses = "bg-yellow-400/12 text-yellow-100 border-yellow-300/20";
+      let summary = "Some trust signals appear, but there are also warning signs that deserve closer checking.";
+
+      if (score >= 75) {
+        verdict = "Likely more credible";
+        toneClass = "risk-low";
+        badgeClasses = "bg-emerald-400/12 text-emerald-100 border-emerald-300/20";
+        summary = "This article shows several stronger credibility signals, though manual fact-checking is still recommended.";
+      } else if (score <= 44) {
+        verdict = "Higher misinformation risk";
+        toneClass = "risk-high";
+        badgeClasses = "bg-red-400/12 text-red-100 border-red-300/20";
+        summary = "This article shows multiple common fake-news patterns, including weak sourcing or manipulative wording.";
+      }
+
+      const headlineRiskValue = sensationalCount + capsWords + (exclamations >= 2 ? 1 : 0);
+      let headlineRiskText = "Low";
+      if (headlineRiskValue >= 3) headlineRiskText = "High";
+      else if (headlineRiskValue >= 1) headlineRiskText = "Medium";
+
+      let sourceQualityText = "Unknown";
+      if (sourceTrim.length === 0) sourceQualityText = "Missing";
+      else if (sourceGood) sourceQualityText = "Strong";
+      else if (sourceTrim.includes(".com") || sourceTrim.includes(".org") || sourceTrim.includes(".net")) sourceQualityText = "Basic";
+      else sourceQualityText = "Weak";
+
+      return {
+        score,
+        verdict,
+        toneClass,
+        badgeClasses,
+        summary,
+        factors,
+        flags: flags.length ? flags : ["No major red flags detected from the quick scan."],
+        preview: highlightText(article || headline),
+        headlineRiskText,
+        sourceQualityText
+      };
+    }
+
+    function updateResults(result) {
+      scoreText.textContent = `${result.score}%`;
+      scoreText.className = `headline-font text-4xl sm:text-5xl font-extrabold mt-2 ${result.toneClass}`;
+
+      riskBadge.textContent = result.verdict;
+      riskBadge.className = `rounded-full px-4 py-2 text-sm font-bold border ${result.badgeClasses}`;
+
+      scoreFill.style.width = `${result.score}%`;
+
+      if (result.score <= 44) {
+        scoreFill.style.background = "linear-gradient(90deg, #ff6868, #ff8a3d)";
+      } else if (result.score < 75) {
+        scoreFill.style.background = "linear-gradient(90deg, #ff8a3d, #ffd166)";
+      } else {
+        scoreFill.style.background = "linear-gradient(90deg, #7dd3fc, #50e3c2)";
+      }
+
+      headlineRisk.textContent = result.headlineRiskText;
+      sourceQuality.textContent = result.sourceQualityText;
+
+      flagsList.innerHTML = "";
+      result.flags.forEach((flag, index) => {
+        const color = result.score <= 44 ? "bg-red-400/12 border-red-300/15 text-red-100" : result.score < 75 ? "bg-yellow-400/12 border-yellow-300/15 text-yellow-100" : "bg-emerald-400/12 border-emerald-300/15 text-emerald-100";
+        const item = document.createElement("div");
+        item.className = `rounded-2xl p-4 text-sm border ${color}`;
+        item.innerHTML = `<div class="flex items-start gap-3"><i data-lucide="${index === 0 ? 'flag' : 'corner-down-right'}" class="w-4 h-4 mt-0.5 shrink-0"></i><span>${flag}</span></div>`;
+        flagsList.appendChild(item);
+      });
+
+      modalVerdict.textContent = `${result.verdict} — ${result.score}%`;
+      modalVerdict.className = `headline-font text-3xl font-extrabold mt-2 ${result.toneClass}`;
+      modalSummary.textContent = result.summary;
+      previewBox.innerHTML = result.preview || "No content yet.";
+
+      factorList.innerHTML = "";
+      result.factors.forEach((factor) => {
+        const positive = factor.impact >= 0;
+        const row = document.createElement("div");
+        row.className = "rounded-2xl border border-white/10 bg-white/5 p-4";
+        row.innerHTML = `
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="font-semibold text-slate-100">${factor.label}</div>
+              <div class="text-sm text-slate-300/75 mt-1 leading-relaxed">${factor.detail}</div>
+            </div>
+            <div class="shrink-0 rounded-full px-3 py-1 text-xs font-bold ${positive ? 'bg-emerald-400/12 text-emerald-100 border border-emerald-300/20' : 'bg-red-400/12 text-red-100 border border-red-300/20'}">
+              ${positive ? '+' : ''}${factor.impact}
+            </div>
+          </div>
+        `;
+        factorList.appendChild(row);
+      });
+
+      statusBadge.textContent = `Analysis complete • ${result.verdict}`;
+      lucide.createIcons();
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const headline = headlineInput.value.trim();
+      const article = articleInput.value.trim();
+      const source = sourceInput.value.trim();
+
+      if (!headline && !article) {
+        setMessage("Please add a headline or article text before analyzing.", "error");
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      analyzeBtn.classList.add("opacity-70", "cursor-not-allowed");
+      statusBadge.textContent = "Scanning article patterns...";
+      setMessage("Running the credibility scan...", "info");
+
+      setTimeout(() => {
+        lastResult = analyzeArticle(headline, article, source);
+        updateResults(lastResult);
+        setMessage("Analysis finished. Open the detailed report for the full breakdown.", "success");
+        analyzeBtn.disabled = false;
+        analyzeBtn.classList.remove("opacity-70", "cursor-not-allowed");
+      }, 700);
+    });
+
+    sampleBtn.addEventListener("click", function () {
+      headlineInput.value = "SHOCKING secret cure exposed! Media won't tell you the truth!!!";
+      articleInput.value = "A viral post claims a miracle cure was hidden from the public. The article offers no named doctor, no study link, and no publication date. It says readers must share immediately before the story gets deleted. According to the post, everyone can be cured instantly with one secret ingredient.";
+      sourceInput.value = "viralupdate-now.com";
+      setMessage("Sample content loaded. Click analyze to test the detector.", "info");
+    });
+
+    clearBtn.addEventListener("click", function () {
+      headlineInput.value = "";
+      articleInput.value = "";
+      sourceInput.value = "";
+      lastResult = null;
+      scoreText.textContent = "--";
+      scoreText.className = "headline-font text-4xl sm:text-5xl font-extrabold mt-2";
+      riskBadge.textContent = "Waiting";
+      riskBadge.className = "rounded-full px-4 py-2 text-sm font-bold bg-white/8 border border-white/10";
+      headlineRisk.textContent = "--";
+      sourceQuality.textContent = "--";
+      scoreFill.style.width = "0%";
+      scoreFill.style.background = "linear-gradient(90deg, #ff6b6b, #ffd166, #50e3c2)";
+      flagsList.innerHTML = '<div class="soft-pill rounded-2xl p-4 text-sm text-slate-300/75">Run an analysis to see article flags and trust signals.</div>';
+      factorList.innerHTML = "";
+      modalVerdict.textContent = "No result yet";
+      modalVerdict.className = "headline-font text-3xl font-extrabold mt-2";
+      modalSummary.textContent = "Analyze an article to view the full breakdown.";
+      previewBox.textContent = "No content yet.";
+      statusBadge.textContent = "Credibility analysis ready";
+      setMessage("Inputs cleared.", "info");
+      lucide.createIcons();
+    });
+
+    detailsBtn.addEventListener("click", function () {
+      if (!lastResult) {
+        setMessage("Run an analysis first to open the full report.", "error");
+        return;
+      }
+      detailsModal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    });
+
+    closeModalBtn.addEventListener("click", closeModal);
+    detailsModal.addEventListener("click", function (e) {
+      if (e.target === detailsModal) {
+        closeModal();
+      }
+    });
+
+    helpBtn.addEventListener("click", function () {
+      helpModal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    });
+
+    closeHelpBtn.addEventListener("click", closeHelp);
+    helpModal.addEventListener("click", function (e) {
+      if (e.target === helpModal) {
+        closeHelp();
+      }
+    });
+
+    contactBtn.addEventListener("click", function () {
+      contactModal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    });
+
+    closeContactBtn.addEventListener("click", closeContact);
+    contactModal.addEventListener("click", function (e) {
+      if (e.target === contactModal) {
+        closeContact();
+      }
+    });
+
+    contactForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const formData = new FormData(contactForm);
+      const email = contactForm.querySelector('input[type="email"]').value;
+      const message = contactForm.querySelector('textarea').value;
+
+      if (!email || !message) return;
+
+      contactForm.classList.add("opacity-50", "pointer-events-none");
+      const btn = contactForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+
+      setTimeout(() => {
+        contactForm.reset();
+        contactForm.classList.remove("opacity-50", "pointer-events-none");
+        btn.disabled = false;
+        setMessage("Thank you! We've received your feedback. 💜", "success");
+        setTimeout(() => closeContact(), 2000);
+      }, 1200);
+    });
+
+    function closeModal() {
+      detailsModal.classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    function closeHelp() {
+      helpModal.classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    function closeContact() {
+      contactModal.classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !detailsModal.classList.contains("hidden")) {
+        closeModal();
+      }
+    });
+
+    document.body.style.overflow = "";
+    lucide.createIcons();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e2fc62486024932',t:'MTc3NDYyODk2Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
